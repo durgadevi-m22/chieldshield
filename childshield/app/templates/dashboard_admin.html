@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block footer %}{% endblock %}
+{% block content %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="sidebar-role">
+      <span>System Administrator</span>
+      <strong>{{ user.full_name }}</strong>
+    </div>
+    <button type="button" class="active" data-tab="users" onclick="switchAdminTab('users', this)">Users &amp; Approvals</button>
+    <button type="button" data-tab="cases" onclick="switchAdminTab('cases', this)">All Reports &amp; Assign</button>
+    <button type="button" data-tab="duplicates" onclick="switchAdminTab('duplicates', this)">Duplicate Detection</button>
+    <button type="button" data-tab="categories" onclick="switchAdminTab('categories', this)">Report Categories</button>
+    <button type="button" data-tab="audit" onclick="switchAdminTab('audit', this)">Audit Logs &amp; Health</button>
+    <a class="side-link" href="/analytics">Analytics &amp; Charts</a>
+    <a class="side-link" href="/map">Regional Case Map</a>
+  </aside>
+
+  <section class="main-content">
+    <div class="page-head">
+      <div>
+        <h1>Administrator Control Console</h1>
+        <p>Manage user roles, account approvals, case assignments, duplicate review queues, categories, and audit logs.</p>
+      </div>
+      <span class="badge badge-demo" id="engineBadge" style="padding:6px 12px;">Engine Loading…</span>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Registered Users</div><div class="kpi-value" id="admUsers">—</div></div>
+      <div class="kpi-card warning"><div class="kpi-label">Pending Approvals</div><div class="kpi-value" id="admPending">—</div></div>
+      <div class="kpi-card blue"><div class="kpi-label">Total Reports</div><div class="kpi-value" id="admReports">—</div></div>
+      <div class="kpi-card danger"><div class="kpi-label">Pending Duplicates</div><div class="kpi-value" id="admDups">—</div></div>
+      <div class="kpi-card teal"><div class="kpi-label">System Uptime</div><div class="kpi-value" id="admUptime">—</div></div>
+    </div>
+
+    <!-- Users Panel -->
+    <div id="panel-users" class="admin-panel">
+      <h2 style="margin:0 0 12px;font-size:1.1rem;color:#0b192c;">User Management &amp; Account Approvals</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name &amp; Email</th><th>Role</th><th>Status</th><th>Jurisdiction / NGO</th><th>Actions</th></tr></thead>
+          <tbody id="admUsersBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- All Cases Panel -->
+    <div id="panel-cases" class="admin-panel" style="display:none;">
+      <h2 style="margin:0 0 12px;font-size:1.1rem;color:#0b192c;">Platform-Wide Reports &amp; Assignment</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Complaint ID</th><th>Title</th><th>Priority</th><th>Status</th><th>Assign Team</th></tr></thead>
+          <tbody id="admCasesBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Duplicates Panel -->
+    <div id="panel-duplicates" class="admin-panel" style="display:none;">
+      <h2 style="margin:0 0 12px;font-size:1.1rem;color:#0b192c;">AI Duplicate Detection Review Queue</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Primary Report</th><th>Potential Match</th><th>Composite Score</th><th>Signals</th><th>Status</th><th>Review</th></tr></thead>
+          <tbody id="admDupsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Categories Panel -->
+    <div id="panel-categories" class="admin-panel" style="display:none;">
+      <h2 style="margin:0 0 12px;font-size:1.1rem;color:#0b192c;">Manage Workplace Report Categories</h2>
+      <form onsubmit="addCategory(event)" class="card" style="padding:16px;margin-bottom:16px;">
+        <div class="toolbar" style="margin-bottom:0;">
+          <input type="text" id="catName" required placeholder="New category name" />
+          <input type="text" id="catDesc" placeholder="Short description" />
+          <select id="catRisk">
+            <option value="Low">Baseline: Low</option>
+            <option value="Medium" selected>Baseline: Medium</option>
+            <option value="High">Baseline: High</option>
+          </select>
+          <button type="submit" class="btn btn-primary btn-sm">+ Add Category</button>
+        </div>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Category Name</th><th>Description</th><th>Risk Baseline</th><th>Active</th><th>Toggle</th></tr></thead>
+          <tbody id="admCatsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Audit Logs Panel -->
+    <div id="panel-audit" class="admin-panel" style="display:none;">
+      <h2 style="margin:0 0 12px;font-size:1.1rem;color:#0b192c;">Immutable System Audit Log</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
+          <tbody id="admAuditBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+  let adminData = null;
+  let allCases = [];
+
+  function switchAdminTab(tab, btn) {
+    document.querySelectorAll('.admin-panel').forEach(p => p.style.display = 'none');
+    document.getElementById(`panel-${tab}`).style.display = 'block';
+    document.querySelectorAll('.sidebar button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  async function loadAdmin() {
+    try {
+      adminData = await CS.api('/api/admin/overview');
+      const casesRes = await CS.api('/api/cases');
+      allCases = casesRes.cases || [];
+
+      const s = adminData.stats;
+      document.getElementById('admUsers').textContent = s.total_users;
+      document.getElementById('admPending').textContent = s.pending_approvals;
+      document.getElementById('admReports').textContent = s.total_reports;
+      document.getElementById('admDups').textContent = s.pending_duplicates;
+      document.getElementById('admUptime').textContent = `${Math.max(1, Math.round(s.uptime_seconds / 60))}m`;
+      document.getElementById('engineBadge').textContent = adminData.engine_status.label;
+
+      // Users table
+      document.getElementById('admUsersBody').innerHTML = adminData.users.map(u => `
+        <tr>
+          <td><strong>${CS.escapeHtml(u.full_name)}</strong><div style="font-size:0.76rem;color:#64748b;">${CS.escapeHtml(u.email)}</div></td>
+          <td><span class="badge badge-navy">${CS.escapeHtml(u.role)}</span></td>
+          <td>${u.approval_status === 'approved' ? '<span class="badge badge-success">Approved</span>' : u.approval_status === 'pending' ? '<span class="badge badge-medium">Pending</span>' : '<span class="badge badge-high">Suspended</span>'}</td>
+          <td style="font-size:0.8rem;">${CS.escapeHtml(u.ngo_name || [u.jurisdiction_district, u.jurisdiction_state].filter(Boolean).join(', ') || '—')}</td>
+          <td>
+            ${u.approval_status !== 'approved' ? `<button class="btn btn-sm btn-primary" onclick="updateUser(${u.id}, 'approved')">Approve</button>` : ''}
+            ${u.approval_status === 'approved' && u.role !== 'admin' ? `<button class="btn btn-sm btn-outline" onclick="updateUser(${u.id}, 'suspended')">Suspend</button>` : ''}
+          </td>
+        </tr>`).join('');
+
+      // Cases table with quick assign
+      const authOpts = adminData.users.filter(u => u.role === 'authority' && u.approval_status === 'approved')
+        .map(u => `<option value="${u.id}">${CS.escapeHtml(u.full_name)}</option>`).join('');
+      const ngoOpts = adminData.ngos.map(n => `<option value="${n.id}">${CS.escapeHtml(n.name)}</option>`).join('');
+      document.getElementById('admCasesBody').innerHTML = allCases.map(c => `
+        <tr>
+          <td style="font-family:monospace;font-weight:700;">${CS.escapeHtml(c.complaint_id)}</td>
+          <td><strong>${CS.escapeHtml(c.title)}</strong><div style="font-size:0.75rem;color:#64748b;">${CS.escapeHtml(c.district)}, ${CS.escapeHtml(c.state)}</div></td>
+          <td>${CS.priorityBadge(c.priority)}</td>
+          <td>${CS.statusBadge(c.status)}</td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <select id="aa-${CS.escapeHtml(c.complaint_id)}" style="width:150px;padding:4px 6px;font-size:0.76rem;"><option value="">Authority…</option>${authOpts}</select>
+              <select id="an-${CS.escapeHtml(c.complaint_id)}" style="width:150px;padding:4px 6px;font-size:0.76rem;"><option value="">NGO…</option>${ngoOpts}</select>
+              <button class="btn btn-sm btn-navy" onclick="adminAssign('${CS.escapeHtml(c.complaint_id)}')">Save</button>
+            </div>
+          </td>
+        </tr>`).join('');
+
+      // Duplicates table
+      document.getElementById('admDupsBody').innerHTML = adminData.duplicates.length
+        ? adminData.duplicates.map(d => `
+          <tr>
+            <td><strong>${CS.escapeHtml(d.primary_id)}</strong><div style="font-size:0.75rem;color:#64748b;">${CS.escapeHtml(d.primary_title)}</div></td>
+            <td><strong>${CS.escapeHtml(d.related_id)}</strong><div style="font-size:0.75rem;color:#64748b;">${CS.escapeHtml(d.related_title)}</div></td>
+            <td><strong>${Math.round(d.similarity_score * 100)}%</strong></td>
+            <td style="font-size:0.78rem;">${CS.escapeHtml(d.reason)}</td>
+            <td><span class="badge ${d.review_status==='pending'?'badge-medium':d.review_status==='confirmed_duplicate'?'badge-high':'badge-neutral'}">${CS.escapeHtml(d.review_status)}</span></td>
+            <td>
+              <button class="btn btn-sm btn-outline" onclick="adminDup(${d.id}, 'confirmed_duplicate')">Confirm</button>
+              <button class="btn btn-sm btn-outline" onclick="adminDup(${d.id}, 'dismissed')">Dismiss</button>
+            </td>
+          </tr>`).join('')
+        : `<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">No duplicate pairs flagged.</td></tr>`;
+
+      // Categories table
+      document.getElementById('admCatsBody').innerHTML = adminData.categories.map(cat => `
+        <tr>
+          <td><strong>${CS.escapeHtml(cat.name)}</strong></td>
+          <td style="font-size:0.82rem;color:#475569;">${CS.escapeHtml(cat.description)}</td>
+          <td>${CS.priorityBadge(cat.risk_baseline)}</td>
+          <td>${cat.is_active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-neutral">Inactive</span>'}</td>
+          <td><button class="btn btn-sm btn-outline" onclick="toggleCat(${cat.id}, ${cat.is_active ? 'false' : 'true'})">${cat.is_active ? 'Disable' : 'Enable'}</button></td>
+        </tr>`).join('');
+
+      // Audit logs
+      document.getElementById('admAuditBody').innerHTML = adminData.audit_logs.map(a => `
+        <tr>
+          <td style="font-size:0.78rem;white-space:nowrap;">${CS.fmtDateTime(a.created_at)}</td>
+          <td><strong>${CS.escapeHtml(a.actor_name || a.actor_role)}</strong></td>
+          <td><span class="badge badge-navy">${CS.escapeHtml(a.action)}</span></td>
+          <td style="font-family:monospace;font-size:0.78rem;">${CS.escapeHtml(a.entity_type)}:${CS.escapeHtml(a.entity_id)}</td>
+          <td style="font-size:0.78rem;color:#475569;">${CS.escapeHtml(a.details)}</td>
+        </tr>`).join('');
+    } catch (e) {
+      CS.toast(e.message, 'error');
+    }
+  }
+
+  async function updateUser(id, approval_status) {
+    try {
+      await CS.api(`/api/admin/users/${id}`, { method: 'PATCH', body: { approval_status } });
+      CS.toast(`User status set to ${approval_status}.`);
+      await loadAdmin();
+    } catch (e) { CS.toast(e.message, 'error'); }
+  }
+
+  async function adminAssign(cid) {
+    const authId = document.getElementById(`aa-${cid}`).value;
+    const ngoId = document.getElementById(`an-${cid}`).value;
+    if (!authId && !ngoId) { CS.toast('Select an authority or NGO first.', 'warning'); return; }
+    try {
+      await CS.api(`/api/cases/${encodeURIComponent(cid)}/assign`, {
+        method: 'POST',
+        body: {
+          authority_user_id: authId ? Number(authId) : null,
+          ngo_id: ngoId ? Number(ngoId) : null,
+          assignment_notes: 'Assigned by System Administrator.',
+        },
+      });
+      CS.toast(`Assignment updated for ${cid}.`);
+      await loadAdmin();
+    } catch (e) { CS.toast(e.message, 'error'); }
+  }
+
+  async function adminDup(id, status) {
+    try {
+      await CS.api(`/api/admin/duplicates/${id}`, { method: 'PATCH', body: { review_status: status } });
+      CS.toast(`Duplicate status updated.`);
+      await loadAdmin();
+    } catch (e) { CS.toast(e.message, 'error'); }
+  }
+
+  async function addCategory(e) {
+    e.preventDefault();
+    try {
+      await CS.api('/api/admin/categories', {
+        method: 'POST',
+        body: {
+          name: document.getElementById('catName').value,
+          description: document.getElementById('catDesc').value,
+          risk_baseline: document.getElementById('catRisk').value,
+        },
+      });
+      document.getElementById('catName').value = '';
+      document.getElementById('catDesc').value = '';
+      CS.toast('Category added.');
+      await loadAdmin();
+    } catch (e) { CS.toast(e.message, 'error'); }
+  }
+
+  async function toggleCat(id, active) {
+    try {
+      await CS.api(`/api/admin/categories/${id}`, { method: 'PATCH', body: { is_active: active } });
+      CS.toast('Category updated.');
+      await loadAdmin();
+    } catch (e) { CS.toast(e.message, 'error'); }
+  }
+
+  document.addEventListener('DOMContentLoaded', loadAdmin);
+</script>
+{% endblock %}

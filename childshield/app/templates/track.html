@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section" style="padding:44px 0 72px;">
+  <div class="container" style="max-width:860px;">
+    <div style="margin-bottom:24px;">
+      <span class="eyebrow">Public-Safe Status Verification</span>
+      <h1 class="section-title" style="margin-bottom:8px;">Track a Submitted Report</h1>
+      <p class="section-subtitle">Anonymous and registered citizens can check sanitized progress milestones using their Complaint ID and Verification Code.</p>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <form onsubmit="trackReport(event)" class="form-grid">
+        <div class="form-group">
+          <label for="trackId">Complaint ID</label>
+          <input type="text" id="trackId" required value="{{ prefill_id }}" placeholder="e.g., CS-2026-0001-DM01" />
+        </div>
+        <div class="form-group">
+          <label for="trackCode">Tracking Verification Code</label>
+          <input type="text" id="trackCode" required placeholder="8-character code (e.g., DEMO1001)" />
+        </div>
+        <div class="form-group full" style="display:flex;flex-direction:row;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="fillDemoTrack()">Try Demo Case (CS-2026-0001-DM01 / DEMO1001)</button>
+          <button type="submit" id="trackBtn" class="btn btn-primary">Verify &amp; Track</button>
+        </div>
+      </form>
+      <div id="trackErr" class="notice notice-danger" style="display:none;margin-top:16px;"></div>
+    </div>
+
+    <div id="trackResult" class="card" style="display:none;"></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+  function fillDemoTrack() {
+    document.getElementById('trackId').value = 'CS-2026-0001-DM01';
+    document.getElementById('trackCode').value = 'DEMO1001';
+  }
+
+  async function trackReport(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('trackErr');
+    const resEl = document.getElementById('trackResult');
+    errEl.style.display = 'none';
+    resEl.style.display = 'none';
+    const btn = document.getElementById('trackBtn');
+    btn.disabled = true;
+    btn.textContent = 'Checking…';
+
+    try {
+      const data = await CS.api('/api/track', {
+        method: 'POST',
+        body: {
+          complaint_id: document.getElementById('trackId').value,
+          tracking_code: document.getElementById('trackCode').value,
+        },
+      });
+      const r = data.report;
+      const steps = (r.timeline || [])
+        .map(t => `
+          <div class="timeline-item">
+            <div style="font-weight:700;color:#0b192c;">${CS.escapeHtml(t.new_status)}</div>
+            <div style="font-size:0.86rem;color:#334155;">${CS.escapeHtml(t.public_note)}</div>
+            <div class="meta">${CS.fmtDateTime(t.created_at)}</div>
+          </div>`)
+        .join('');
+
+      resEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+          <div>
+            <div style="font-family:monospace;font-size:0.85rem;color:#64748b;">${CS.escapeHtml(r.complaint_id)} ${r.is_demo ? '<span class="badge badge-demo">DEMO DATA</span>' : ''}</div>
+            <h2 style="margin:4px 0 0;font-size:1.25rem;color:#0b192c;">${CS.escapeHtml(r.title)}</h2>
+          </div>
+          ${CS.statusBadge(r.status)}
+        </div>
+        <div class="grid-3" style="margin-bottom:18px;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;">
+          <div><div class="kpi-label">Region</div><div style="font-weight:600;margin-top:2px;">${CS.escapeHtml(r.district)}, ${CS.escapeHtml(r.state)}</div></div>
+          <div><div class="kpi-label">Submitted</div><div style="font-weight:600;margin-top:2px;">${CS.fmtDate(r.created_at)}</div></div>
+          <div><div class="kpi-label">Last Updated</div><div style="font-weight:600;margin-top:2px;">${CS.fmtDate(r.updated_at)}</div></div>
+        </div>
+        <h3 style="margin:0 0 8px;font-size:0.96rem;color:#0b192c;">Status Timeline</h3>
+        <div class="timeline">${steps}</div>
+        <div class="notice notice-info" style="margin-top:16px;"><span>${CS.escapeHtml(r.notice)}</span></div>
+      `;
+      resEl.style.display = 'block';
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.style.display = 'flex';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Verify & Track';
+    }
+  }
+</script>
+{% endblock %}

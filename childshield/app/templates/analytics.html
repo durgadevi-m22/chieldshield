@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section" style="padding:36px 0 64px;">
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">SDG 8.7 Monitoring</span>
+        <h1>Analytics &amp; Reporting</h1>
+        <p>Live metrics generated directly from stored CHILDSHIELD database records. Hover charts for exact values.</p>
+      </div>
+      <span class="badge badge-demo" style="padding:6px 12px;font-size:0.78rem;">Includes Fictional DEMO DATA</span>
+    </div>
+
+    <div class="kpi-grid" id="analyticsKpis">
+      <div class="kpi-card"><div class="kpi-label">Total Reports</div><div class="kpi-value" id="kpiTotal">—</div></div>
+      <div class="kpi-card danger"><div class="kpi-label">High Priority</div><div class="kpi-value" id="kpiHigh">—</div></div>
+      <div class="kpi-card warning"><div class="kpi-label">Pending Verification</div><div class="kpi-value" id="kpiPending">—</div></div>
+      <div class="kpi-card teal"><div class="kpi-label">Resolution Rate</div><div class="kpi-value" id="kpiResRate">—</div><div class="kpi-sub" id="kpiResolvedSub"></div></div>
+      <div class="kpi-card blue"><div class="kpi-label">Duplicate Flags</div><div class="kpi-value" id="kpiDup">—</div><div class="kpi-sub" id="kpiDupSub"></div></div>
+      <div class="kpi-card"><div class="kpi-label">Avg. Verification Start</div><div class="kpi-value" id="kpiTurnaround">—</div><div class="kpi-sub">Hours from intake</div></div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:24px;">
+      <div class="card">
+        <h3 style="margin:0 0 14px;font-size:1rem;color:#0b192c;">Reports Submitted Over Time</h3>
+        <div id="chartOverTime" class="chart-box"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 14px;font-size:1rem;color:#0b192c;">Cases by Priority Classification</h3>
+        <div id="chartPriority" class="chart-box"></div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:24px;">
+      <div class="card">
+        <h3 style="margin:0 0 14px;font-size:1rem;color:#0b192c;">Case Status Distribution</h3>
+        <div id="chartStatus" class="chart-box"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 14px;font-size:1rem;color:#0b192c;">Cases by Workplace Category</h3>
+        <div id="chartCategory" class="chart-box"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 14px;font-size:1rem;color:#0b192c;">Top Reported Regions (District / State)</h3>
+      <div id="chartRegion" class="chart-box"></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="/static/js/charts.js"></script>
+<script>
+  async function loadAnalytics() {
+    try {
+      const data = await CS.api('/api/analytics/overview');
+      const s = data.summary;
+      document.getElementById('kpiTotal').textContent = s.total_reports;
+      document.getElementById('kpiHigh').textContent = s.high_priority;
+      document.getElementById('kpiPending').textContent = s.pending_verification;
+      document.getElementById('kpiResRate').textContent = `${s.resolution_rate}%`;
+      document.getElementById('kpiResolvedSub').textContent = `${s.resolved_cases} resolved or closed`;
+      document.getElementById('kpiDup').textContent = s.duplicate_flags;
+      document.getElementById('kpiDupSub').textContent = `${s.duplicates_confirmed} confirmed by reviewer`;
+      document.getElementById('kpiTurnaround').textContent = `${s.avg_turnaround_hours}h`;
+
+      CSCharts.renderLineChart('chartOverTime', data.over_time, '#0284c7');
+      CSCharts.renderDonutChart('chartPriority', data.by_priority, {
+        High: '#dc2626',
+        Medium: '#d97706',
+        Low: '#0d9488',
+      });
+      CSCharts.renderBarChart('chartStatus', data.by_status, '#0b192c', {
+        Resolved: '#059669',
+        Closed: '#64748b',
+        'Action Initiated': '#0284c7',
+        'Verification in Progress': '#d97706',
+      });
+      CSCharts.renderHorizontalBarChart('chartCategory', data.by_category, '#0d9488');
+      CSCharts.renderHorizontalBarChart('chartRegion', data.by_region, '#0b192c');
+    } catch (e) {
+      CS.toast(e.message, 'error');
+    }
+  }
+  document.addEventListener('DOMContentLoaded', loadAnalytics);
+</script>
+{% endblock %}

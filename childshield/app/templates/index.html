@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <div class="hero-badge">UN SDG 8 · Target 8.7 · Child Protection Technology</div>
+      <h1>CHILDSHIELD</h1>
+      <p class="hero-tagline">Protecting Childhood. Empowering Communities.</p>
+      <p class="hero-subtitle">
+        An intelligent, privacy-focused platform connecting citizens, authorities, and NGOs to identify, report, and respond to suspected child labour.
+      </p>
+      <div class="hero-cta">
+        <a href="/report" class="btn btn-primary btn-lg">Report a Case</a>
+        <a href="/track" class="btn btn-ghost-light btn-lg">Track a Report</a>
+        <a href="/auth" class="btn btn-ghost-light btn-lg">Login / Register</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <strong>{{ stats.total_reports }}</strong>
+          <span>Demo Reports Logged</span>
+        </div>
+        <div class="hero-stat">
+          <strong>{{ stats.resolved_cases }}</strong>
+          <span>Resolved / Closed</span>
+        </div>
+        <div class="hero-stat">
+          <strong>{{ stats.partner_ngos }}</strong>
+          <span>Verified Demo NGOs</span>
+        </div>
+        <div class="hero-stat">
+          <strong>{{ stats.districts_covered }}</strong>
+          <span>Districts Mapped</span>
+        </div>
+      </div>
+    </div>
+    <div>
+      <img src="/static/img/hero-shield.svg" alt="CHILDSHIELD Child Protection Network" style="border-radius:20px;box-shadow:0 20px 50px rgba(0,0,0,0.35);" />
+    </div>
+  </div>
+</section>
+
+<!-- About ChildShield -->
+<section class="section section-white" id="about">
+  <div class="container">
+    <div class="grid-2" style="align-items:center;gap:40px;">
+      <div>
+        <span class="eyebrow">About CHILDSHIELD</span>
+        <h2 class="section-title">A Privacy-First Bridge Between Communities and Responders</h2>
+        <p class="section-subtitle" style="margin-bottom:16px;">
+          Suspected child labour cases often go unreported due to fear, fragmented channels, or lack of transparency. CHILDSHIELD replaces informal complaints with a secure, role-based civic response system powered by a C++17 &amp; Python triage engine.
+        </p>
+        <div class="notice notice-info">
+          <strong>Human-in-the-Loop Guarantee:</strong> AI analysis assists reviewers with keyword extraction, priority suggestions, and duplicate detection—never automatic rejections or confirmed findings. Every report requires manual verification by authorized personnel.
+        </div>
+      </div>
+      <div class="grid-2" style="gap:16px;">
+        <div class="card">
+          <div class="kpi-label">Confidentiality</div>
+          <div style="font-weight:800;font-size:1.1rem;color:#0b192c;margin:6px 0;">Zero Unnecessary PII</div>
+          <p style="margin:0;font-size:0.84rem;color:#475569;">Citizens never need to submit a child's name, face photo, or exact home address.</p>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Access Control</div>
+          <div style="font-weight:800;font-size:1.1rem;color:#0b192c;margin:6px 0;">4-Role RBAC</div>
+          <p style="margin:0;font-size:0.84rem;color:#475569;">Strict backend enforcement separating Citizen, Authority, NGO, and Administrator views.</p>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Architecture</div>
+          <div style="font-weight:800;font-size:1.1rem;color:#0b192c;margin:6px 0;">C++17 + Python</div>
+          <p style="margin:0;font-size:0.84rem;color:#475569;">High-speed TF-IDF duplicate detection engine integrated with FastAPI and SQLite / PostgreSQL schema.</p>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Mapping</div>
+          <div style="font-weight:800;font-size:1.1rem;color:#0b192c;margin:6px 0;">Generalized Geo-Data</div>
+          <p style="margin:0;font-size:0.84rem;color:#475569;">Public OpenStreetMap heatmaps aggregate district patterns without exposing vulnerable locations.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section class="section" id="how-it-works">
+  <div class="container">
+    <div class="section-header center">
+      <span class="eyebrow">Workflow</span>
+      <h2 class="section-title">How CHILDSHIELD Works</h2>
+      <p class="section-subtitle">End-to-end accountability from confidential citizen intake to verified protective intervention.</p>
+    </div>
+    <div class="grid-4">
+      <div class="card card-hover">
+        <div class="step-num">1</div>
+        <h3 style="margin:0 0 8px;font-size:1.02rem;color:#0b192c;">Confidential Report</h3>
+        <p style="margin:0;font-size:0.86rem;color:#475569;">A citizen submits general location, category, and observations anonymously or signed-in, receiving a Complaint ID and secure Tracking Code.</p>
+      </div>
+      <div class="card card-hover">
+        <div class="step-num">2</div>
+        <h3 style="margin:0 0 8px;font-size:1.02rem;color:#0b192c;">AI Triage &amp; Matching</h3>
+        <p style="margin:0;font-size:0.86rem;color:#475569;">The NLP engine extracts hazard indicators, suggests priority (High/Medium/Low), summarizes the allegation, and flags potential duplicates.</p>
+      </div>
+      <div class="card card-hover">
+        <div class="step-num">3</div>
+        <h3 style="margin:0 0 8px;font-size:1.02rem;color:#0b192c;">Human Verification</h3>
+        <p style="margin:0;font-size:0.86rem;color:#475569;">Authorized officers review evidence, compare duplicate clusters, confirm priority, update status, and coordinate with vetted NGOs.</p>
+      </div>
+      <div class="card card-hover">
+        <div class="step-num">4</div>
+        <h3 style="margin:0 0 8px;font-size:1.02rem;color:#0b192c;">Resolution &amp; Tracking</h3>
+        <p style="margin:0;font-size:0.86rem;color:#475569;">Every transition is audit-logged. Citizens track sanitized progress milestones while administrators monitor district-level analytics.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Key Features -->
+<section class="section section-white" id="features">
+  <div class="container">
+    <div class="section-header">
+      <span class="eyebrow">Capabilities</span>
+      <h2 class="section-title">Built Like a Production Civic-Tech Platform</h2>
+      <p class="section-subtitle">Engineered with modern safeguards, transparent triage assistance, and interactive regional intelligence.</p>
+    </div>
+    <div class="grid-3">
+      <div class="card card-hover">
+        <div class="icon-box teal">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <h3 style="margin:0 0 6px;font-size:1rem;">Anonymous Reporting &amp; Evidence Vault</h3>
+        <p style="margin:0;font-size:0.86rem;color:#475569;">Optional SHA-256 checksummed file uploads with strict MIME/size validation and hashed anonymous tracking tokens.</p>
+      </div>
+      <div class="card card-hover">
+        <div class="icon-box">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+        </div>
+        <h3 style="margin:0 0 6px;font-size:1rem;">Intelligent Priority Classification</h3>
+        <p style="margin:0;font-size:0.86rem;color:#475569;">Evaluates hazard signals, completeness, sector risk, and repeat reports to highlight urgent allegations for rapid review.</p>
+      </div>
+      <div class="card card-hover">
+        <div class="icon-box teal">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><path d="M11 7h4v4M13 17H9v-4"/></svg>
+        </div>
+        <h3 style="margin:0 0 6px;font-size:1rem;">Duplicate Detection Assistance</h3>
+        <p style="margin:0;font-size:0.86rem;color:#475569;">Multi-signal TF-IDF cosine similarity, Haversine proximity, category match, and observation date overlap group related reports.</p>
+      </div>
+      <div class="card card-hover">
+        <div class="icon-box">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/></svg>
+        </div>
+        <h3 style="margin:0 0 6px;font-size:1rem;">OpenStreetMap Regional Heatmap</h3>
+        <p style="margin:0;font-size:0.86rem;color:#475569;">Interactive generalized map with district, category, priority, and status filters to spot areas needing additional verification.</p>
+      </div>
+      <div class="card card-hover">
+        <div class="icon-box teal">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <h3 style="margin:0 0 6px;font-size:1rem;">Dedicated Role Dashboards</h3>
+        <p style="margin:0;font-size:0.86rem;color:#475569;">Tailored workspaces for Citizens, Authorities, NGO Representatives, and System Administrators with strict data isolation.</p>
+      </div>
+      <div class="card card-hover">
+        <div class="icon-box">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        </div>
+        <h3 style="margin:0 0 6px;font-size:1rem;">Real-Time Analytics &amp; Audit Logs</h3>
+        <p style="margin:0;font-size:0.86rem;color:#475569;">Interactive charts for trends, categories, turnaround times, duplicate rates, and full immutable administrative audit trails.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SDG Alignment -->
+<section class="section" id="sdg">
+  <div class="container">
+    <div class="section-header center">
+      <span class="eyebrow">Global Alignment</span>
+      <h2 class="section-title">Supporting the United Nations Sustainable Development Goals</h2>
+      <p class="section-subtitle">Directly advancing Target 8.7 to eliminate child labour in all its forms while strengthening linked human rights goals.</p>
+    </div>
+    <div class="grid-4">
+      <div class="card sdg-card sdg-8">
+        <span class="sdg-num">SDG 8 · Target 8.7</span>
+        <h3 style="margin:0;font-size:1.05rem;color:#0b192c;">Decent Work &amp; Economic Growth</h3>
+        <p style="margin:0;font-size:0.84rem;color:#475569;">Core mandate: accelerate identification, verification, and coordinated elimination of child labour across industrial and informal sectors.</p>
+      </div>
+      <div class="card sdg-card sdg-4">
+        <span class="sdg-num">SDG 4</span>
+        <h3 style="margin:0;font-size:1.05rem;color:#0b192c;">Quality Education</h3>
+        <p style="margin:0;font-size:0.84rem;color:#475569;">Connects verified cases with partner NGOs focused on rehabilitation, family outreach, and school re-enrollment pathways.</p>
+      </div>
+      <div class="card sdg-card sdg-10">
+        <span class="sdg-num">SDG 10</span>
+        <h3 style="margin:0;font-size:1.05rem;color:#0b192c;">Reduced Inequalities</h3>
+        <p style="margin:0;font-size:0.84rem;color:#475569;">Lowers barriers to reporting with accessible, anonymous intake and generalized regional monitoring for underserved communities.</p>
+      </div>
+      <div class="card sdg-card sdg-16">
+        <span class="sdg-num">SDG 16</span>
+        <h3 style="margin:0;font-size:1.05rem;color:#0b192c;">Peace, Justice &amp; Strong Institutions</h3>
+        <p style="margin:0;font-size:0.84rem;color:#475569;">Promotes accountable governance through RBAC security, case-status timelines, mandatory human review, and audit logging.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Contact & Support -->
+<section class="section section-white" id="contact">
+  <div class="container">
+    <div class="grid-2" style="align-items:center;">
+      <div>
+        <span class="eyebrow">Contact &amp; Support</span>
+        <h2 class="section-title">Ready to Explore or Report?</h2>
+        <p class="section-subtitle" style="margin-bottom:20px;">
+          If you are evaluating CHILDSHIELD, visit the Sign In page to explore all four role dashboards with preloaded fictional DEMO DATA credentials.
+        </p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <a href="/auth" class="btn btn-navy">Open Demo Access &amp; Login</a>
+          <a href="/map" class="btn btn-outline">View Regional Map</a>
+          <a href="/analytics" class="btn btn-outline">Explore Analytics</a>
+        </div>
+      </div>
+      <div class="card" style="background:#f8fafc;">
+        <h3 style="margin:0 0 12px;font-size:1rem;color:#0b192c;">Support Channels (Demonstration)</h3>
+        <p style="margin:0 0 8px;font-size:0.86rem;color:#475569;"><strong>Platform Helpdesk:</strong> support@demo.childshield.org</p>
+        <p style="margin:0 0 8px;font-size:0.86rem;color:#475569;"><strong>Authority Onboarding:</strong> verify@demo.childshield.org</p>
+        <p style="margin:0 0 14px;font-size:0.86rem;color:#475569;"><strong>NGO Coordination Desk:</strong> partners@demo.childshield.org</p>
+        <div class="notice notice-warning">
+          <span>For real-world emergencies involving immediate danger to a child, always contact your official national emergency or child-helpline authorities directly.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

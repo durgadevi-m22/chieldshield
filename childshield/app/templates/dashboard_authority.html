@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% block footer %}{% endblock %}
+{% block content %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="sidebar-role">
+      <span>Authority Portal</span>
+      <strong>{{ user.full_name }}</strong>
+    </div>
+    <button type="button" class="active">Assigned Cases</button>
+    <a class="side-link" href="/map">Regional Case Map</a>
+    <a class="side-link" href="/analytics">Analytics &amp; KPIs</a>
+    <a class="side-link" href="/report">Intake Form</a>
+  </aside>
+
+  <section class="main-content">
+    <div class="page-head">
+      <div>
+        <h1>Authority Case Management</h1>
+        <p>Review AI triage insights, verify allegations manually, manage duplicates, and update official case statuses.</p>
+      </div>
+      <span class="badge badge-navy" style="padding:6px 12px;">{{ user.department_or_title or 'Authorized Officer' }}</span>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Total Assigned</div><div class="kpi-value" id="aTotal">—</div></div>
+      <div class="kpi-card warning"><div class="kpi-label">Pending Verification</div><div class="kpi-value" id="aPending">—</div></div>
+      <div class="kpi-card teal"><div class="kpi-label">Verified Cases</div><div class="kpi-value" id="aVerified">—</div></div>
+      <div class="kpi-card danger"><div class="kpi-label">High Priority</div><div class="kpi-value" id="aHigh">—</div></div>
+      <div class="kpi-card blue"><div class="kpi-label">Follow-Up Active</div><div class="kpi-value" id="aFollow">—</div></div>
+      <div class="kpi-card teal"><div class="kpi-label">Resolved / Closed</div><div class="kpi-value" id="aResolved">—</div></div>
+    </div>
+
+    <div class="card" style="padding:14px 16px;margin-bottom:16px;">
+      <div class="toolbar" style="margin-bottom:0;">
+        <input type="search" id="authSearch" placeholder="Search Complaint ID, title, district…" oninput="loadAuthorityCases()" />
+        <select id="authPriority" onchange="loadAuthorityCases()">
+          <option value="">All Priorities</option>
+          {% for p in priorities %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+        </select>
+        <select id="authStatus" onchange="loadAuthorityCases()">
+          <option value="">All Statuses</option>
+          {% for s in statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+        </select>
+        <button type="button" class="btn btn-sm btn-outline" onclick="loadAuthorityCases()">Refresh</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Complaint ID</th>
+            <th>Allegation &amp; Category</th>
+            <th>Region</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Signals</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="authCasesBody">
+          <tr><td colspan="7" style="text-align:center;padding:26px;color:#64748b;">Loading assigned cases…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Case Review Modal -->
+<div class="modal-backdrop" id="authModal" onclick="if(event.target===this)CS.closeModal('authModal')">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="amTitle">Case Review</h2>
+      <button type="button" class="modal-close" onclick="CS.closeModal('authModal')">&times;</button>
+    </div>
+    <div class="modal-body" id="amBody"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+  let authCases = [];
+  let assignables = { authorities: [], ngos: [] };
+  const STATUSES = {{ statuses | tojson }};
+
+  async function initAuthority() {
+    try {
+      assignables = await CS.api('/api/directory/assignables');
+    } catch {}
+    await loadAuthorityCases();
+  }
+
+  async function loadAuthorityCases() {
+    const params = new URLSearchParams();
+    const q = document.getElementById('authSearch').value.trim();
+    const p = document.getElementById('authPriority').value;
+    const s = document.getElementById('authStatus').value;
+    if (q) params.set('q', q);
+    if (p) params.set('priority', p);
+    if (s) params.set('status', s);
+
+    try {
+      const data = await CS.api(`/api/cases?${params.toString()}`);
+      authCases = data.cases || [];
+      const st = data.stats || {};
+      document.getElementById('aTotal').textContent = st.total ?? 0;
+      document.getElementById('aPending').textContent = st.pending_verification ?? 0;
+      document.getElementById('aVerified').textContent = st.verified ?? 0;
+      document.getElementById('aHigh').textContent = st.high_priority ?? 0;
+      document.getElementById('aFollow').textContent = st.follow_up ?? 0;
+      document.getElementById('aResolved').textContent = st.resolved ?? 0;
+
+      const tbody = document.getElementById('authCasesBody');
+      if (!authCases.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:28px;color:#64748b;">No assigned cases match the current filters.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = authCases.map(c => {
+        const dupBadge = (c.duplicates && c.duplicates.length)
+          ? `<span class="badge badge-medium">${c.duplicates.length} Dup?</span>` : '';
+        const verBadge = c.verified_by_authority ? `<span class="badge badge-success">Verified</span>` : `<span class="badge badge-neutral">Unverified</span>`;
+        return `
+          <tr>
+            <td style="font-family:monospace;font-weight:700;">${CS.escapeHtml(c.complaint_id)} ${c.is_demo ? '<span class="badge badge-demo">DEMO</span>' : ''}</td>
+            <td><strong>${CS.escapeHtml(c.title)}</strong><div style="font-size:0.76rem;color:#64748b;">${CS.escapeHtml(c.workplace_category)}</div></td>
+            <td>${CS.escapeHtml(c.district)}<div style="font-size:0.75rem;color:#64748b;">${CS.escapeHtml(c.state)}</div></td>
+            <td>${CS.priorityBadge(c.priority)}</td>
+            <td>${CS.statusBadge(c.status)}</td>
+            <td>${verBadge} ${dupBadge}</td>
+            <td><button type="button" class="btn btn-sm btn-navy" onclick="openAuthCase('${CS.escapeHtml(c.complaint_id)}')">Review</button></td>
+          </tr>`;
+      }).join('');
+    } catch (e) {
+      CS.toast(e.message, 'error');
+    }
+  }
+
+  function openAuthCase(cid) {
+    const c = authCases.find(x => x.complaint_id === cid);
+    if (!c) return;
+    document.getElementById('amTitle').textContent = `Review ${c.complaint_id}`;
+
+    const ai = c.ai_analysis;
+    const aiHtml = ai ? `
+      <div class="ai-box" style="margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <strong style="color:#0b192c;">AI-Assisted Triage Summary</strong>
+          <span class="badge badge-navy">${CS.escapeHtml(ai.model_version)} · Score ${ai.priority_score}/100</span>
+        </div>
+        <p style="margin:0 0 8px;font-size:0.86rem;color:#0c4a6e;">${CS.escapeHtml(ai.summary)}</p>
+        <div style="font-size:0.78rem;color:#0c4a6e;">
+          <strong>Suggested Priority:</strong> ${CS.escapeHtml(ai.suggested_priority)} ·
+          <strong>Confidence:</strong> ${Math.round((ai.confidence_score || 0)*100)}% ·
+          <strong>Completeness:</strong> ${Math.round((ai.completeness_score || 0)*100)}%
+        </div>
+        <div class="tag-list">${(ai.extracted_keywords || []).map(k => `<span class="tag">${CS.escapeHtml(k)}</span>`).join('')}</div>
+      </div>` : '';
+
+    const dupHtml = (c.duplicates && c.duplicates.length) ? `
+      <div class="notice notice-warning" style="flex-direction:column;margin-bottom:18px;">
+        <strong>Potential Duplicate Reports Flagged (Human Comparison Required)</strong>
+        ${c.duplicates.map(d => `
+          <div style="font-size:0.82rem;margin-top:4px;width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span><strong>${CS.escapeHtml(d.related_complaint_id)}</strong> (${Math.round(d.similarity_score*100)}% match — ${CS.escapeHtml(d.reason)}) · ${CS.escapeHtml(d.review_status)}</span>
+            <span>
+              <button type="button" class="btn btn-sm btn-outline" onclick="reviewDup(${d.id}, 'confirmed_duplicate')">Confirm</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="reviewDup(${d.id}, 'dismissed')">Dismiss</button>
+            </span>
+          </div>`).join('')}
+      </div>` : '';
+
+    const evHtml = (c.evidence && c.evidence.length) ? `
+      <div style="margin-bottom:16px;">
+        <h4 style="margin:0 0 6px;font-size:0.9rem;">Supporting Evidence</h4>
+        ${c.evidence.map(e => `<a class="btn btn-sm btn-outline" target="_blank" href="/api/evidence/${e.id}">${CS.escapeHtml(e.original_filename)} (${Math.ceil(e.size_bytes/1024)} KB)</a>`).join(' ')}
+      </div>` : '';
+
+    const ngoOptions = assignables.ngos.map(n => `<option value="${n.id}">${CS.escapeHtml(n.name)}</option>`).join('');
+    const statusOptions = STATUSES.map(s => `<option value="${s}" ${c.status===s?'selected':''}>${s}</option>`).join('');
+    const priOptions = ['High','Medium','Low'].map(p => `<option value="${p}" ${c.priority===p?'selected':''}>${p}</option>`).join('');
+    const histHtml = (c.history || []).map(h => `
+      <div class="timeline-item">
+        <div style="font-weight:700;font-size:0.86rem;">${CS.escapeHtml(h.new_status)}</div>
+        <div style="font-size:0.82rem;color:#334155;">${CS.escapeHtml(h.public_note)}</div>
+        ${h.internal_note ? `<div style="font-size:0.78rem;color:#64748b;"><em>Internal:</em> ${CS.escapeHtml(h.internal_note)}</div>` : ''}
+        <div class="meta">${CS.fmtDateTime(h.created_at)} · ${CS.escapeHtml(h.changed_by_name || h.changed_by_role)}</div>
+      </div>`).join('');
+
+    document.getElementById('amBody').innerHTML = `
+      <div style="margin-bottom:14px;">
+        <div style="font-size:0.82rem;color:#64748b;">Reporter: <strong>${CS.escapeHtml(c.reporter_name)}</strong> (${CS.escapeHtml(c.reporter_contact)}) · Observed: ${CS.escapeHtml(c.date_observed)}</div>
+        <h3 style="margin:6px 0 8px;color:#0b192c;">${CS.escapeHtml(c.title)}</h3>
+        <p style="margin:0;font-size:0.9rem;color:#334155;">${CS.escapeHtml(c.description)}</p>
+        <div style="font-size:0.82rem;color:#475569;margin-top:8px;"><strong>General Area:</strong> ${CS.escapeHtml(c.general_location)} · ${CS.escapeHtml(c.district)}, ${CS.escapeHtml(c.state)}</div>
+      </div>
+      ${aiHtml}${dupHtml}${evHtml}
+
+      <div class="grid-2" style="gap:16px;margin-bottom:18px;">
+        <form class="card" style="padding:16px;background:#f8fafc;" onsubmit="saveStatusUpdate(event, '${CS.escapeHtml(c.complaint_id)}')">
+          <h4 style="margin:0 0 10px;color:#0b192c;">Human Verification &amp; Status Update</h4>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label>Case Status</label>
+            <select id="updStatus">${statusOptions}</select>
+          </div>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label>Confirmed Priority</label>
+            <select id="updPriority">${priOptions}</select>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;margin-bottom:10px;cursor:pointer;">
+            <input type="checkbox" id="updVerified" ${c.verified_by_authority?'checked':''} style="width:16px;height:16px;accent-color:#0d9488;" />
+            Mark manually verified by Authority
+          </label>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label>Public-Safe Update Note (Visible in Tracking)</label>
+            <input type="text" id="updPubNote" placeholder="e.g., Field verification scheduled." />
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label>Internal Reviewer Note (Confidential)</label>
+            <textarea id="updIntNote" style="min-height:68px;" placeholder="Internal notes never shown publicly…"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Save Status Update</button>
+        </form>
+
+        <form class="card" style="padding:16px;background:#f8fafc;" onsubmit="assignNgo(event, '${CS.escapeHtml(c.complaint_id)}')">
+          <h4 style="margin:0 0 10px;color:#0b192c;">Coordinate Partner NGO</h4>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label>Assign Verified NGO Organization</label>
+            <select id="assignNgoId" required>
+              <option value="">Select NGO…</option>
+              ${ngoOptions}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label>Coordination Instructions</label>
+            <textarea id="assignNote" style="min-height:72px;" placeholder="Non-identifying outreach scope only…"></textarea>
+          </div>
+          <button type="submit" class="btn btn-navy btn-sm">Assign NGO</button>
+          <div style="margin-top:12px;font-size:0.78rem;color:#64748b;">
+            <strong>Active Assignments:</strong>
+            ${(c.assignments||[]).map(a => `<div>${CS.escapeHtml(a.role_scope.toUpperCase())}: ${CS.escapeHtml(a.authority_name || a.ngo_name)}</div>`).join('') || 'None'}
+          </div>
+        </form>
+      </div>
+
+      <h4 style="margin:0 0 8px;color:#0b192c;">Recorded Case History</h4>
+      <div class="timeline">${histHtml}</div>
+    `;
+    CS.openModal('authModal');
+  }
+
+  async function saveStatusUpdate(e, cid) {
+    e.preventDefault();
+    try {
+      await CS.api(`/api/cases/${encodeURIComponent(cid)}/status`, {
+        method: 'PATCH',
+        body: {
+          new_status: document.getElementById('updStatus').value,
+          priority: document.getElementById('updPriority').value,
+          verified_by_authority: document.getElementById('updVerified').checked,
+          public_note: document.getElementById('updPubNote').value,
+          internal_note: document.getElementById('updIntNote').value,
+        },
+      });
+      CS.toast(`Case ${cid} updated.`);
+      CS.closeModal('authModal');
+      await loadAuthorityCases();
+    } catch (err) { CS.toast(err.message, 'error'); }
+  }
+
+  async function assignNgo(e, cid) {
+    e.preventDefault();
+    try {
+      await CS.api(`/api/cases/${encodeURIComponent(cid)}/assign`, {
+        method: 'POST',
+        body: {
+          ngo_id: Number(document.getElementById('assignNgoId').value),
+          assignment_notes: document.getElementById('assignNote').value,
+        },
+      });
+      CS.toast('NGO coordination assigned.');
+      await loadAuthorityCases();
+      CS.closeModal('authModal');
+    } catch (err) { CS.toast(err.message, 'error'); }
+  }
+
+  async function reviewDup(dupId, status) {
+    try {
+      await CS.api(`/api/admin/duplicates/${dupId}`, { method: 'PATCH', body: { review_status: status } });
+      CS.toast(`Duplicate flag marked as ${status}.`);
+      await loadAuthorityCases();
+      CS.closeModal('authModal');
+    } catch (err) { CS.toast(err.message, 'error'); }
+  }
+
+  document.addEventListener('DOMContentLoaded', initAuthority);
+</script>
+{% endblock %}

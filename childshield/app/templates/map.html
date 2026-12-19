@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+{% endblock %}
+
+{% block content %}
+<section class="section" style="padding:36px 0 64px;">
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">OpenStreetMap + Generalized Geo-Intelligence</span>
+        <h1>Regional Case Map &amp; Heatmap</h1>
+        <p>Aggregated concentrations highlight districts requiring additional verification without exposing exact child or reporter locations.</p>
+      </div>
+      <div class="badge badge-navy" style="padding:8px 14px;font-size:0.84rem;">
+        Showing <strong id="mapTotalCount" style="margin:0 4px;">0</strong> generalized records
+      </div>
+    </div>
+
+    <div class="notice notice-info" style="margin-bottom:18px;">
+      <span><strong>Privacy Safeguard:</strong> Public coordinates are offset and aggregated at district level. Exact addresses, child details, and reporter identities are strictly withheld.</span>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;padding:16px 20px;">
+      <div class="toolbar" style="margin-bottom:0;">
+        <select id="filterDistrict" onchange="CSMap.loadMapData()">
+          <option value="">All Districts</option>
+          {% for d in districts %}
+          <option value="{{ d }}">{{ d }}</option>
+          {% endfor %}
+        </select>
+        <select id="filterCategory" onchange="CSMap.loadMapData()">
+          <option value="">All Workplace Categories</option>
+          {% for c in categories %}
+          <option value="{{ c }}">{{ c }}</option>
+          {% endfor %}
+        </select>
+        <select id="filterPriority" onchange="CSMap.loadMapData()">
+          <option value="">All Priorities</option>
+          {% for p in priorities %}
+          <option value="{{ p }}">{{ p }} Priority</option>
+          {% endfor %}
+        </select>
+        <select id="filterStatus" onchange="CSMap.loadMapData()">
+          <option value="">All Statuses</option>
+          {% for s in statuses %}
+          <option value="{{ s }}">{{ s }}</option>
+          {% endfor %}
+        </select>
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:600;color:#0b192c;cursor:pointer;">
+          <input type="checkbox" id="toggleHeat" checked onchange="CSMap.loadMapData()" style="width:16px;height:16px;accent-color:#0d9488;" />
+          Heatmap Overlay
+        </label>
+        <button type="button" class="btn btn-sm btn-outline" onclick="resetMapFilters()">Reset</button>
+      </div>
+    </div>
+
+    <div class="grid-2" style="grid-template-columns:1.35fr 1fr;align-items:start;">
+      <div class="card" style="padding:14px;">
+        <div id="caseMap" class="map-canvas"></div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:0.8rem;color:#475569;align-items:center;">
+          <span style="display:inline-flex;align-items:center;gap:6px;"><i style="width:11px;height:11px;border-radius:99px;background:#dc2626;display:inline-block;"></i> High Priority</span>
+          <span style="display:inline-flex;align-items:center;gap:6px;"><i style="width:11px;height:11px;border-radius:99px;background:#d97706;display:inline-block;"></i> Medium Priority</span>
+          <span style="display:inline-flex;align-items:center;gap:6px;"><i style="width:11px;height:11px;border-radius:99px;background:#0d9488;display:inline-block;"></i> Low Priority</span>
+        </div>
+      </div>
+
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div style="padding:16px 18px;border-bottom:1px solid #e2e8f0;">
+          <h3 style="margin:0;font-size:1rem;color:#0b192c;">Aggregated Regional Statistics</h3>
+          <p style="margin:4px 0 0;font-size:0.78rem;color:#64748b;">Sorted by high-priority concentration needing verification</p>
+        </div>
+        <div class="table-wrap" style="border:none;border-radius:0;max-height:465px;overflow-y:auto;">
+          <table style="font-size:0.8rem;">
+            <thead>
+              <tr>
+                <th style="padding:10px 10px;">District</th>
+                <th style="padding:10px 8px;">Total</th>
+                <th style="padding:10px 8px;">High</th>
+                <th style="padding:10px 8px;">Pending</th>
+                <th style="padding:10px 10px;">Done</th>
+              </tr>
+            </thead>
+            <tbody id="regionStatsBody">
+              <tr><td colspan="5" style="text-align:center;padding:24px;color:#64748b;">Loading regional statistics…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="/static/js/map.js"></script>
+<script>
+  function resetMapFilters() {
+    document.getElementById('filterDistrict').value = '';
+    document.getElementById('filterCategory').value = '';
+    document.getElementById('filterPriority').value = '';
+    document.getElementById('filterStatus').value = '';
+    document.getElementById('toggleHeat').checked = true;
+    CSMap.loadMapData();
+  }
+  document.addEventListener('DOMContentLoaded', CSMap.loadMapData);
+</script>
+{% endblock %}

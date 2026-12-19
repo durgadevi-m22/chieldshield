@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section" style="padding:40px 0 72px;">
+  <div class="container" style="max-width:920px;">
+    <div style="margin-bottom:24px;">
+      <span class="eyebrow">Confidential Citizen Intake</span>
+      <h1 class="section-title" style="margin-bottom:8px;">Report Suspected Child Labour</h1>
+      <p class="section-subtitle">Reports submitted here are treated as <strong>allegations requiring human verification</strong>, never as confirmed findings.</p>
+    </div>
+
+    <div class="notice notice-warning" style="margin-bottom:22px;">
+      <div>
+        <strong>Privacy Notice — Do NOT Include Unnecessary Personal Identifiers:</strong><br/>
+        Please do <em>not</em> enter a child's full name, face photograph, or exact residential address. Provide only general workplace observations, area/district, and context to assist safe verification by authorized personnel.
+      </div>
+    </div>
+
+    <!-- Submission Confirmation Receipt -->
+    <div id="receiptCard" class="card" style="display:none;border-top:4px solid #0d9488;margin-bottom:24px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+        <span class="badge badge-success">SUBMITTED SECURELY</span>
+        <span class="badge badge-navy" id="rcptEngine"></span>
+      </div>
+      <h2 style="margin:0 0 8px;color:#0b192c;">Thank You — Your Report Has Been Logged</h2>
+      <p style="margin:0 0 18px;color:#475569;font-size:0.9rem;">
+        Save both values below to track public-safe status milestones anonymously at any time.
+      </p>
+      <div class="grid-2" style="margin-bottom:18px;">
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;">
+          <div class="kpi-label">Unique Complaint ID</div>
+          <div id="rcptComplaintId" style="font-size:1.25rem;font-weight:800;color:#0b192c;margin-top:4px;font-family:monospace;"></div>
+        </div>
+        <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:14px;">
+          <div class="kpi-label">Private Tracking Verification Code</div>
+          <div id="rcptTrackCode" style="font-size:1.25rem;font-weight:800;color:#0f766e;margin-top:4px;font-family:monospace;"></div>
+        </div>
+      </div>
+      <div class="ai-box" style="margin-bottom:18px;">
+        <div style="font-weight:700;font-size:0.86rem;color:#0b192c;margin-bottom:6px;">Preliminary AI Triage Assistance (Requires Human Verification)</div>
+        <div id="rcptAiSummary" style="font-size:0.85rem;color:#0c4a6e;"></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a id="rcptTrackLink" href="/track" class="btn btn-primary">Track This Report</a>
+        <button type="button" class="btn btn-outline" onclick="window.location.reload()">Submit Another Report</button>
+        {% if user %}
+        <a href="/dashboard/citizen" class="btn btn-navy">Go to My Dashboard</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Main Form Card -->
+    <form id="reportForm" class="card" onsubmit="submitReport(event)">
+      <div id="reportErr" class="notice notice-danger" style="display:none;margin-bottom:18px;"></div>
+
+      <div class="form-grid">
+        <div class="form-group full">
+          <label for="title">Report Title *</label>
+          <input type="text" id="title" name="title" required minlength="5" maxlength="140"
+                 placeholder="e.g., Suspected underage workers at informal workshop near industrial belt" />
+        </div>
+
+        <div class="form-group">
+          <label for="workplace_category">Workplace Category *</label>
+          <select id="workplace_category" name="workplace_category" required>
+            {% for cat in categories %}
+            <option value="{{ cat.name }}">{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="labour_type">Type of Suspected Child Labour *</label>
+          <input type="text" id="labour_type" name="labour_type" required
+                 placeholder="e.g., Hazardous workshop / Extended night hours" />
+        </div>
+
+        <div class="form-group full">
+          <label for="description">Description of Suspected Situation *</label>
+          <textarea id="description" name="description" required minlength="20"
+                    placeholder="Describe observed working conditions, approximate time of day, safety concerns, or recurring activity. Do not name individuals."></textarea>
+          <span class="hint">Minimum 20 characters. Our NLP engine uses this text to suggest priority and check for duplicate reports.</span>
+        </div>
+
+        <div class="form-group">
+          <label for="state">State *</label>
+          <select id="state" name="state" required onchange="populateDistricts()"></select>
+        </div>
+
+        <div class="form-group">
+          <label for="district">District *</label>
+          <select id="district" name="district" required></select>
+        </div>
+
+        <div class="form-group">
+          <label for="general_location">General Area / Landmark *</label>
+          <input type="text" id="general_location" name="general_location" required
+                 placeholder="e.g., Northern warehouse lane outskirts (no exact house number)" />
+        </div>
+
+        <div class="form-group">
+          <label for="date_observed">Date Observed *</label>
+          <input type="date" id="date_observed" name="date_observed" required />
+        </div>
+
+        <div class="form-group full">
+          <label for="evidence">Optional Supporting Evidence (PNG, JPG, WEBP, PDF, TXT — max 5 MB)</label>
+          <input type="file" id="evidence" name="evidence" accept=".png,.jpg,.jpeg,.webp,.pdf,.txt" />
+          <span class="hint">Do not upload clear images of a child's face or identity documents. Workplace environment context only.</span>
+        </div>
+
+        <div class="form-group full">
+          <div class="toggle-box">
+            <input type="checkbox" id="is_anonymous" name="is_anonymous" checked style="width:18px;height:18px;margin-top:2px;accent-color:#0d9488;" onchange="toggleReporterContact()" />
+            <div>
+              <label for="is_anonymous" style="cursor:pointer;">Submit Anonymously (Recommended for Reporter Privacy)</label>
+              <div class="hint">When enabled, your name and contact details are not attached to this report. You will still receive a Complaint ID and private Tracking Code.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group" id="reporterNameWrap" style="display:none;">
+          <label for="reporter_name">Your Name (Optional)</label>
+          <input type="text" id="reporter_name" name="reporter_name" value="{{ user.full_name if user else '' }}" placeholder="Optional name" />
+        </div>
+
+        <div class="form-group" id="reporterContactWrap" style="display:none;">
+          <label for="reporter_contact">Contact Email / Phone (Optional)</label>
+          <input type="text" id="reporter_contact" name="reporter_contact" value="{{ user.email if user else '' }}" placeholder="Masked for authorities; hidden from NGOs" />
+        </div>
+      </div>
+
+      <div style="margin-top:24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span style="font-size:0.78rem;color:#64748b;">Protected intake · AI assists triage only · Mandatory human verification</span>
+        <button type="submit" id="submitReportBtn" class="btn btn-primary btn-lg">Submit Secure Report</button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+  const STATE_DISTRICTS = {{ state_map_json | safe }};
+
+  function initStates() {
+    const stSelect = document.getElementById('state');
+    stSelect.innerHTML = Object.keys(STATE_DISTRICTS)
+      .map(s => `<option value="${CS.escapeHtml(s)}">${CS.escapeHtml(s)}</option>`)
+      .join('');
+    populateDistricts();
+    document.getElementById('date_observed').value = new Date().toISOString().slice(0, 10);
+  }
+
+  function populateDistricts() {
+    const st = document.getElementById('state').value;
+    const distSelect = document.getElementById('district');
+    const dists = STATE_DISTRICTS[st] || [];
+    distSelect.innerHTML = dists
+      .map(d => `<option value="${CS.escapeHtml(d)}">${CS.escapeHtml(d)}</option>`)
+      .join('');
+  }
+
+  function toggleReporterContact() {
+    const anon = document.getElementById('is_anonymous').checked;
+    document.getElementById('reporterNameWrap').style.display = anon ? 'none' : 'flex';
+    document.getElementById('reporterContactWrap').style.display = anon ? 'none' : 'flex';
+  }
+
+  async function submitReport(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('reportErr');
+    errEl.style.display = 'none';
+    const btn = document.getElementById('submitReportBtn');
+    btn.disabled = true;
+    btn.textContent = 'Analyzing & Submitting…';
+
+    try {
+      const form = document.getElementById('reportForm');
+      const fd = new FormData(form);
+      fd.set('is_anonymous', document.getElementById('is_anonymous').checked ? 'true' : 'false');
+      const data = await CS.api('/api/reports', { method: 'POST', body: fd });
+
+      form.style.display = 'none';
+      const rcpt = document.getElementById('receiptCard');
+      rcpt.style.display = 'block';
+      document.getElementById('rcptComplaintId').textContent = data.complaint_id;
+      document.getElementById('rcptTrackCode').textContent = data.tracking_code;
+      document.getElementById('rcptTrackLink').href = `/track?id=${encodeURIComponent(data.complaint_id)}`;
+      const ai = data.ai_preview || {};
+      document.getElementById('rcptEngine').textContent = ai.engine_mode === 'cpp_engine'
+        ? 'C++17 Engine'
+        : ai.engine_mode === 'external_pretrained_api'
+          ? 'External Pretrained AI'
+          : 'Local AI Demo Mode';
+      document.getElementById('rcptAiSummary').innerHTML =
+        `Suggested Priority: <strong>${CS.escapeHtml(ai.suggested_priority)}</strong> (score ${ai.priority_score}/100) · ` +
+        `Predicted Category: <strong>${CS.escapeHtml(ai.predicted_category)}</strong> · ` +
+        `Potential Related Reports Flagged: <strong>${ai.duplicate_count}</strong>. ` +
+        `An authorized human reviewer must manually verify this allegation before any action.`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      CS.toast('Report submitted securely.');
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.style.display = 'flex';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Submit Secure Report';
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', initStates);
+</script>
+{% endblock %}

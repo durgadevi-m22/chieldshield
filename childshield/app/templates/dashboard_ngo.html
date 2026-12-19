@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block footer %}{% endblock %}
+{% block content %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="sidebar-role">
+      <span>NGO Representative</span>
+      <strong>{{ user.full_name }}</strong>
+    </div>
+    <button type="button" class="active">Assigned Org Cases</button>
+    <a class="side-link" href="/map">Regional Case Map</a>
+    <a class="side-link" href="/analytics">SDG 8 Analytics</a>
+  </aside>
+
+  <section class="main-content">
+    <div class="page-head">
+      <div>
+        <h1>NGO Intervention Dashboard</h1>
+        <p>Organization: <strong>{{ user.ngo_name or 'Assigned NGO' }}</strong>. Private reporter details and unassigned reports remain strictly restricted.</p>
+      </div>
+      <span class="badge badge-low" style="padding:6px 12px;">Privacy-Isolated Access</span>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Org Assigned Cases</div><div class="kpi-value" id="nTotal">—</div></div>
+      <div class="kpi-card warning"><div class="kpi-label">Unresolved Cases</div><div class="kpi-value" id="nOpen">—</div></div>
+      <div class="kpi-card blue"><div class="kpi-label">Action Initiated</div><div class="kpi-value" id="nAction">—</div></div>
+      <div class="kpi-card teal"><div class="kpi-label">Resolved / Closed</div><div class="kpi-value" id="nResolved">—</div></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Complaint ID</th>
+            <th>Case Summary</th>
+            <th>Region</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Coordinate</th>
+          </tr>
+        </thead>
+        <tbody id="ngoCasesBody">
+          <tr><td colspan="6" style="text-align:center;padding:26px;color:#64748b;">Loading cases assigned to your organization…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<div class="modal-backdrop" id="ngoModal" onclick="if(event.target===this)CS.closeModal('ngoModal')">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="nmTitle">NGO Case Coordination</h2>
+      <button type="button" class="modal-close" onclick="CS.closeModal('ngoModal')">&times;</button>
+    </div>
+    <div class="modal-body" id="nmBody"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+  let ngoCases = [];
+
+  async function loadNgoCases() {
+    try {
+      const data = await CS.api('/api/cases');
+      ngoCases = data.cases || [];
+      document.getElementById('nTotal').textContent = ngoCases.length;
+      document.getElementById('nOpen').textContent = ngoCases.filter(c => !['Resolved','Closed'].includes(c.status)).length;
+      document.getElementById('nAction').textContent = ngoCases.filter(c => c.status === 'Action Initiated').length;
+      document.getElementById('nResolved').textContent = ngoCases.filter(c => ['Resolved','Closed'].includes(c.status)).length;
+
+      const tbody = document.getElementById('ngoCasesBody');
+      if (!ngoCases.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:28px;color:#64748b;">No cases currently assigned to your NGO organization.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = ngoCases.map(c => `
+        <tr>
+          <td style="font-family:monospace;font-weight:700;">${CS.escapeHtml(c.complaint_id)} ${c.is_demo ? '<span class="badge badge-demo">DEMO</span>' : ''}</td>
+          <td><strong>${CS.escapeHtml(c.title)}</strong><div style="font-size:0.76rem;color:#64748b;">${CS.escapeHtml(c.workplace_category)}</div></td>
+          <td>${CS.escapeHtml(c.district)}, ${CS.escapeHtml(c.state)}</td>
+          <td>${CS.priorityBadge(c.priority)}</td>
+          <td>${CS.statusBadge(c.status)}</td>
+          <td><button type="button" class="btn btn-sm btn-primary" onclick="openNgoModal('${CS.escapeHtml(c.complaint_id)}')">Follow-Up</button></td>
+        </tr>`).join('');
+    } catch (e) {
+      CS.toast(e.message, 'error');
+    }
+  }
+
+  function openNgoModal(cid) {
+    const c = ngoCases.find(x => x.complaint_id === cid);
+    if (!c) return;
+    document.getElementById('nmTitle').textContent = `NGO Coordination · ${c.complaint_id}`;
+    const assign = (c.assignments || []).find(a => a.role_scope === 'ngo');
+    const histHtml = (c.history || []).map(h => `
+      <div class="timeline-item">
+        <div style="font-weight:700;font-size:0.84rem;">${CS.escapeHtml(h.new_status)}</div>
+        <div style="font-size:0.82rem;color:#334155;">${CS.escapeHtml(h.public_note)}</div>
+        <div class="meta">${CS.fmtDateTime(h.created_at)}</div>
+      </div>`).join('');
+
+    document.getElementById('nmBody').innerHTML = `
+      <div class="notice notice-info" style="margin-bottom:14px;">
+        <span><strong>Privacy Boundary:</strong> Reporter identity &amp; contact are hidden (${CS.escapeHtml(c.reporter_contact)}). Coordinate exclusively via assigned authority officers.</span>
+      </div>
+      <h3 style="margin:0 0 6px;">${CS.escapeHtml(c.title)}</h3>
+      <p style="margin:0 0 12px;color:#475569;font-size:0.88rem;">${CS.escapeHtml(c.description)}</p>
+      ${c.ai_analysis ? `<div class="ai-box" style="margin-bottom:14px;"><strong>AI Triage Summary:</strong> <span style="font-size:0.85rem;">${CS.escapeHtml(c.ai_analysis.summary)}</span></div>` : ''}
+      ${assign && assign.intervention_progress ? `<div class="card" style="background:#f8fafc;padding:12px;margin-bottom:14px;font-size:0.82rem;white-space:pre-line;"><strong>Previous Intervention Notes:</strong>\n${CS.escapeHtml(assign.intervention_progress)}</div>` : ''}
+      <form onsubmit="saveNgoNote(event, '${CS.escapeHtml(c.complaint_id)}')" class="card" style="background:#f8fafc;padding:16px;margin-bottom:16px;">
+        <h4 style="margin:0 0 10px;">Add Follow-Up / Intervention Progress</h4>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label>Intervention Note (Internal Coordination Log)</label>
+          <textarea id="ngoNoteText" required minlength="3" placeholder="e.g., Completed family counselling outreach and coordinated bridge-school enrollment referral."></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>Optional Public-Safe Summary</label>
+          <input type="text" id="ngoPubNote" placeholder="e.g., Partner NGO follow-up milestone recorded." />
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Log Intervention Update</button>
+      </form>
+      <h4 style="margin:0 0 8px;">Case History</h4>
+      <div class="timeline">${histHtml}</div>
+    `;
+    CS.openModal('ngoModal');
+  }
+
+  async function saveNgoNote(e, cid) {
+    e.preventDefault();
+    try {
+      await CS.api(`/api/cases/${encodeURIComponent(cid)}/ngo-note`, {
+        method: 'POST',
+        body: {
+          intervention_progress: document.getElementById('ngoNoteText').value,
+          public_update: document.getElementById('ngoPubNote').value,
+        },
+      });
+      CS.toast('Follow-up note saved.');
+      CS.closeModal('ngoModal');
+      await loadNgoCases();
+    } catch (err) { CS.toast(err.message, 'error'); }
+  }
+
+  document.addEventListener('DOMContentLoaded', loadNgoCases);
+</script>
+{% endblock %}

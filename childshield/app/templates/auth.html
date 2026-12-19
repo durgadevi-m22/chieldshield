@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section" style="padding:48px 0 72px;">
+  <div class="container">
+    <div class="grid-2" style="align-items:start;gap:32px;">
+      <!-- Auth Forms Card -->
+      <div class="card" style="padding:28px;">
+        <div class="tabs">
+          <button type="button" class="tab-btn active" id="tabLoginBtn" onclick="switchAuthTab('login')">Sign In</button>
+          <button type="button" class="tab-btn" id="tabRegBtn" onclick="switchAuthTab('register')">Create Account</button>
+        </div>
+
+        <div id="authMsg" style="margin-bottom:16px;display:none;"></div>
+
+        <!-- Login Form -->
+        <form id="loginForm" onsubmit="submitLogin(event)">
+          <div class="form-group" style="margin-bottom:14px;">
+            <label for="loginEmail">Email Address</label>
+            <input type="email" id="loginEmail" required placeholder="you@organization.org" autocomplete="username" />
+          </div>
+          <div class="form-group" style="margin-bottom:20px;">
+            <label for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" required placeholder="Enter password" autocomplete="current-password" />
+          </div>
+          <button type="submit" id="loginBtn" class="btn btn-primary" style="width:100%;">Sign In to CHILDSHIELD</button>
+        </form>
+
+        <!-- Registration Form -->
+        <form id="registerForm" style="display:none;" onsubmit="submitRegister(event)">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="regName">Full Name</label>
+              <input type="text" id="regName" required minlength="2" placeholder="Your full name" />
+            </div>
+            <div class="form-group full">
+              <label for="regEmail">Email Address</label>
+              <input type="email" id="regEmail" required placeholder="name@example.org" />
+            </div>
+            <div class="form-group">
+              <label for="regPassword">Password</label>
+              <input type="password" id="regPassword" required minlength="8" placeholder="Min. 8 characters" />
+            </div>
+            <div class="form-group">
+              <label for="regRole">Requested Role</label>
+              <select id="regRole" onchange="toggleRoleFields()">
+                <option value="citizen">Citizen</option>
+                <option value="authority">Authorized Authority (Approval Required)</option>
+                <option value="ngo">NGO Representative (Approval Required)</option>
+              </select>
+            </div>
+            <div class="form-group full" id="regTitleWrap" style="display:none;">
+              <label for="regTitle">Department / Designation</label>
+              <input type="text" id="regTitle" placeholder="e.g. District Child Protection Officer" />
+            </div>
+            <div class="form-group" id="regStateWrap" style="display:none;">
+              <label for="regState">Jurisdiction State</label>
+              <input type="text" id="regState" placeholder="e.g. Maharashtra" />
+            </div>
+            <div class="form-group" id="regDistWrap" style="display:none;">
+              <label for="regDistrict">Jurisdiction District</label>
+              <input type="text" id="regDistrict" placeholder="e.g. Pune" />
+            </div>
+            <div class="form-group full" id="regNgoWrap" style="display:none;">
+              <label for="regNgo">Affiliated Verified NGO</label>
+              <select id="regNgo">
+                <option value="">Select organization...</option>
+                {% for n in ngos %}
+                <option value="{{ n.id }}">{{ n.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="notice notice-info" style="margin:16px 0;">
+            <span><strong>RBAC Policy:</strong> Citizen accounts activate immediately. Authority and NGO accounts stay <em>Pending</em> until approved by a System Administrator.</span>
+          </div>
+          <button type="submit" id="regBtn" class="btn btn-navy" style="width:100%;">Submit Registration</button>
+        </form>
+      </div>
+
+      <!-- Demo Access Panel -->
+      <div class="card" style="background:#f8fafc;border:1px solid #cbd5e1;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+          <h2 style="margin:0;font-size:1.15rem;color:#0b192c;">Demonstration Access Accounts</h2>
+          <span class="badge badge-demo">DEMO DATA ONLY</span>
+        </div>
+        <p style="margin:0 0 16px;font-size:0.86rem;color:#475569;">
+          Use any fictional account below to evaluate role-based permissions, dashboards, AI triage, duplicate review, and audit logs. No real user credentials are exposed.
+        </p>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="card" style="padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <span class="badge badge-low">CITIZEN</span>
+                <div style="font-size:0.84rem;font-weight:700;margin-top:4px;">citizen@demo.childshield.org</div>
+                <div style="font-size:0.78rem;color:#64748b;">Password: <code>DemoCitizen@2026</code></div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline" onclick="fillDemo('citizen@demo.childshield.org','DemoCitizen@2026')">Fill Login</button>
+            </div>
+          </div>
+
+          <div class="card" style="padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <span class="badge badge-navy">AUTHORITY</span>
+                <div style="font-size:0.84rem;font-weight:700;margin-top:4px;">authority@demo.childshield.org</div>
+                <div style="font-size:0.78rem;color:#64748b;">Password: <code>DemoAuth@2026</code> · District Child Protection Officer</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline" onclick="fillDemo('authority@demo.childshield.org','DemoAuth@2026')">Fill Login</button>
+            </div>
+          </div>
+
+          <div class="card" style="padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <span class="badge badge-medium">NGO REPRESENTATIVE</span>
+                <div style="font-size:0.84rem;font-weight:700;margin-top:4px;">ngo@demo.childshield.org</div>
+                <div style="font-size:0.78rem;color:#64748b;">Password: <code>DemoNgo@2026</code> · BrightFuture Trust [DEMO]</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline" onclick="fillDemo('ngo@demo.childshield.org','DemoNgo@2026')">Fill Login</button>
+            </div>
+          </div>
+
+          <div class="card" style="padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <span class="badge badge-high">ADMINISTRATOR</span>
+                <div style="font-size:0.84rem;font-weight:700;margin-top:4px;">admin@demo.childshield.org</div>
+                <div style="font-size:0.78rem;color:#64748b;">Password: <code>DemoAdmin@2026</code> · Full System Console</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline" onclick="fillDemo('admin@demo.childshield.org','DemoAdmin@2026')">Fill Login</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+  function switchAuthTab(tab) {
+    const isLogin = tab === 'login';
+    document.getElementById('loginForm').style.display = isLogin ? 'block' : 'none';
+    document.getElementById('registerForm').style.display = isLogin ? 'none' : 'block';
+    document.getElementById('tabLoginBtn').classList.toggle('active', isLogin);
+    document.getElementById('tabRegBtn').classList.toggle('active', !isLogin);
+    document.getElementById('authMsg').style.display = 'none';
+  }
+
+  function toggleRoleFields() {
+    const role = document.getElementById('regRole').value;
+    const extra = role !== 'citizen';
+    document.getElementById('regTitleWrap').style.display = extra ? 'flex' : 'none';
+    document.getElementById('regStateWrap').style.display = extra ? 'flex' : 'none';
+    document.getElementById('regDistWrap').style.display = extra ? 'flex' : 'none';
+    document.getElementById('regNgoWrap').style.display = role === 'ngo' ? 'flex' : 'none';
+  }
+
+  function showAuthMsg(msg, type) {
+    const el = document.getElementById('authMsg');
+    el.className = `notice notice-${type}`;
+    el.textContent = msg;
+    el.style.display = 'flex';
+  }
+
+  function fillDemo(email, password) {
+    switchAuthTab('login');
+    document.getElementById('loginEmail').value = email;
+    document.getElementById('loginPassword').value = password;
+    CS.toast(`Filled demo credentials for ${email}`);
+  }
+
+  async function submitLogin(e) {
+    e.preventDefault();
+    const btn = document.getElementById('loginBtn');
+    btn.disabled = true;
+    btn.textContent = 'Signing in…';
+    try {
+      const data = await CS.api('/api/auth/login', {
+        method: 'POST',
+        body: {
+          email: document.getElementById('loginEmail').value,
+          password: document.getElementById('loginPassword').value,
+        },
+      });
+      window.location.href = data.redirect || '/dashboard';
+    } catch (err) {
+      showAuthMsg(err.message, 'danger');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Sign In to CHILDSHIELD';
+    }
+  }
+
+  async function submitRegister(e) {
+    e.preventDefault();
+    const btn = document.getElementById('regBtn');
+    btn.disabled = true;
+    btn.textContent = 'Submitting…';
+    try {
+      const role = document.getElementById('regRole').value;
+      const ngoVal = document.getElementById('regNgo').value;
+      const data = await CS.api('/api/auth/register', {
+        method: 'POST',
+        body: {
+          full_name: document.getElementById('regName').value,
+          email: document.getElementById('regEmail').value,
+          password: document.getElementById('regPassword').value,
+          role,
+          department_or_title: document.getElementById('regTitle').value,
+          jurisdiction_state: document.getElementById('regState').value,
+          jurisdiction_district: document.getElementById('regDistrict').value,
+          ngo_id: role === 'ngo' && ngoVal ? Number(ngoVal) : null,
+        },
+      });
+      if (data.redirect) {
+        window.location.href = data.redirect;
+      } else {
+        showAuthMsg(data.message, 'info');
+        document.getElementById('registerForm').reset();
+        toggleRoleFields();
+      }
+    } catch (err) {
+      showAuthMsg(err.message, 'danger');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Submit Registration';
+    }
+  }
+</script>
+{% endblock %}
